@@ -191,6 +191,10 @@ class NotificationService:
         # 消息长度限制（字节）
         self._feishu_max_bytes = getattr(config, 'feishu_max_bytes', 20000)
         self._wechat_max_bytes = getattr(config, 'wechat_max_bytes', 4000)
+
+        # HTTP 请求超时配置
+        self._http_timeout = getattr(config, 'http_timeout', 30)
+        self._http_timeout_short = getattr(config, 'http_timeout_short', 10)
         
         # 检测所有已配置的渠道
         self._available_channels = self._detect_all_channels()
@@ -1508,7 +1512,7 @@ class NotificationService:
         response = requests.post(
             self._wechat_url,
             json=payload,
-            timeout=10
+            timeout=self._http_timeout_short
         )
         
         if response.status_code == 200:
@@ -1722,7 +1726,7 @@ class NotificationService:
             response = requests.post(
                 self._feishu_url,
                 json=payload,
-                timeout=30
+                timeout=self._http_timeout
             )
 
             logger.debug(f"飞书响应状态码: {response.status_code}")
@@ -1840,10 +1844,10 @@ class NotificationService:
             # 根据配置选择连接方式
             if use_ssl:
                 # SSL 连接（端口 465）
-                server = smtplib.SMTP_SSL(smtp_server, smtp_port, timeout=30)
+                server = smtplib.SMTP_SSL(smtp_server, smtp_port, timeout=self._http_timeout)
             else:
                 # TLS 连接（端口 587）
-                server = smtplib.SMTP(smtp_server, smtp_port, timeout=30)
+                server = smtplib.SMTP(smtp_server, smtp_port, timeout=self._http_timeout)
                 server.starttls()
             
             server.login(sender, password)
@@ -2054,7 +2058,7 @@ class NotificationService:
         if message_thread_id:
             payload['message_thread_id'] = message_thread_id
         
-        response = requests.post(api_url, json=payload, timeout=10)
+        response = requests.post(api_url, json=payload, timeout=self._http_timeout_short)
         
         if response.status_code == 200:
             result = response.json()
@@ -2072,7 +2076,7 @@ class NotificationService:
                     payload['text'] = text  # 使用原始文本
                     del payload['parse_mode']
                     
-                    response = requests.post(api_url, json=payload, timeout=10)
+                    response = requests.post(api_url, json=payload, timeout=self._http_timeout_short)
                     if response.status_code == 200 and response.json().get('ok'):
                         logger.info("Telegram 消息发送成功（纯文本）")
                         return True
@@ -2263,7 +2267,7 @@ class NotificationService:
                 "priority": priority,
             }
             
-            response = requests.post(api_url, data=payload, timeout=30)
+            response = requests.post(api_url, data=payload, timeout=self._http_timeout)
             
             if response.status_code == 200:
                 result = response.json()
@@ -2399,7 +2403,7 @@ class NotificationService:
 
                 # 其他 Webhook：单次发送
                 payload = self._build_custom_webhook_payload(url, content)
-                if self._post_custom_webhook(url, payload, timeout=30):
+                if self._post_custom_webhook(url, payload, timeout=self._http_timeout):
                     logger.info(f"自定义 Webhook {i+1} 推送成功")
                     success_count += 1
                 else:
@@ -2525,7 +2529,7 @@ class NotificationService:
                 hard_budget = max(200, budget - (body_bytes - max_bytes) - 200)
                 payload["markdown"]["text"] = self._truncate_to_bytes(payload["markdown"]["text"], hard_budget)
 
-            if self._post_custom_webhook(url, payload, timeout=30):
+            if self._post_custom_webhook(url, payload, timeout=self._http_timeout):
                 ok += 1
             else:
                 logger.error(f"钉钉分批发送失败: 第 {idx+1}/{total} 批")
@@ -2778,7 +2782,7 @@ class NotificationService:
                 "template": "markdown"  # 使用 Markdown 格式
             }
 
-            response = requests.post(api_url, json=payload, timeout=10)
+            response = requests.post(api_url, json=payload, timeout=self._http_timeout_short)
 
             if response.status_code == 200:
                 result = response.json()
@@ -2856,7 +2860,7 @@ class NotificationService:
             headers = {
                 'Content-Type': 'application/json;charset=utf-8'
             }
-            response = requests.post(url, json=params, headers=headers, timeout=10)
+            response = requests.post(url, json=params, headers=headers, timeout=self._http_timeout_short)
 
             if response.status_code == 200:
                 result = response.json()
@@ -2935,7 +2939,7 @@ class NotificationService:
             response = requests.post(
                 self._discord_config['webhook_url'],
                 json=payload,
-                timeout=10
+                timeout=self._http_timeout_short
             )
             
             if response.status_code in [200, 204]:
@@ -2969,7 +2973,7 @@ class NotificationService:
             }
             
             url = f'https://discord.com/api/v10/channels/{self._discord_config["channel_id"]}/messages'
-            response = requests.post(url, json=payload, headers=headers, timeout=10)
+            response = requests.post(url, json=payload, headers=headers, timeout=self._http_timeout_short)
             
             if response.status_code == 200:
                 logger.info("Discord Bot 消息发送成功")
@@ -3012,7 +3016,7 @@ class NotificationService:
                     hashlib.sha256
                 ).hexdigest()
             url = self._astrbot_config['astrbot_url']
-            response = requests.post(url, json=payload, timeout=10,headers={
+            response = requests.post(url, json=payload, timeout=self._http_timeout_short,headers={
                         "Content-Type": "application/json",
                         "X-Signature": signature,
                         "X-Timestamp": timestamp
