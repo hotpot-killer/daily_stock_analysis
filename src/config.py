@@ -137,7 +137,11 @@ class Config:
     feishu_max_bytes: int = 20000  # 飞书限制约 20KB，默认 20000 字节
     wechat_max_bytes: int = 4000   # 企业微信限制 4096 字节，默认 4000 字节
     wechat_msg_type: str = "markdown"  # 企业微信消息类型，默认 markdown 类型
-    
+
+    # === HTTP 请求配置 ===
+    http_timeout: int = 30  # HTTP 请求超时（秒），默认 30 秒
+    http_timeout_short: int = 10  # 短请求超时（秒），用于轻量级 API 调用
+
     # === 数据库配置 ===
     database_path: str = "./data/stock_analysis.db"
 
@@ -387,6 +391,8 @@ class Config:
             feishu_max_bytes=int(os.getenv('FEISHU_MAX_BYTES', '20000')),
             wechat_max_bytes=wechat_max_bytes,
             wechat_msg_type=wechat_msg_type_lower,
+            http_timeout=int(os.getenv('HTTP_TIMEOUT', '30')),
+            http_timeout_short=int(os.getenv('HTTP_TIMEOUT_SHORT', '10')),
             database_path=os.getenv('DATABASE_PATH', './data/stock_analysis.db'),
             save_context_snapshot=os.getenv('SAVE_CONTEXT_SNAPSHOT', 'true').lower() == 'true',
             backtest_enabled=os.getenv('BACKTEST_ENABLED', 'true').lower() == 'true',
